@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Private Vault — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+  <main class="container">
+    <section class="section">
+      <div class="section-title">
+        <h2 class="gradient-text">🔒 Private Vault</h2>
+        <button class="btn btn-primary btn-sm" id="uploadBtn">+ Upload</button>
+      </div>
+      <p>Only RAHIMAN, HARSHA, and NANDU can see this — enforced by Supabase Storage policies, not just the UI.</p>
+      <div class="folder-tabs" id="folderTabs">
+        <button class="chip active" data-folder="">All</button>
+        <button class="chip" data-folder="Private Photos">Private Photos</button>
+        <button class="chip" data-folder="Private Videos">Private Videos</button>
+        <button class="chip" data-folder="Screenshots">Screenshots</button>
+        <button class="chip" data-folder="Documents">Documents</button>
+        <button class="chip" data-folder="Personal Notes">Personal Notes</button>
+      </div>
+      <div id="vaultGrid" class="grid grid-4"></div>
+    </section>
+  </main>
+  <div id="modalRoot"></div>
+  <div id="viewerRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+  (async () => {
+    const me = await Auth.requireAuth();
+    if (!me) return;
+    Presence.goOnline(me.id);
+    const grid = document.getElementById("vaultGrid");
+    let folder = "";
+
+    const iconFor = (type) => type?.startsWith("image") ? "🖼️" : type?.startsWith("video") ? "🎬" : type?.startsWith("audio") ? "🎧" : "📄";
+
+    async function load() {
+      grid.innerHTML = Array(4).fill('<div class="glass-card skeleton" style="height:120px;"></div>').join("");
+      const files = await Data.listVault(folder || undefined);
+      if (!files.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="icon">🔒</div>Nothing here yet.</div>`;
+        return;
+      }
+      grid.innerHTML = files.map(f => `
+        <div class="glass-card vault-file-card" data-id="${f.id}" data-path="${f.storage_path}" data-type="${f.file_type || ""}">
+          <div class="file-icon">${iconFor(f.file_type)}</div>
+          <div style="font-size:.82rem;word-break:break-word;">${Utils.escapeHtml(f.file_name)}</div>
+          <div class="meta">${f.folder} · ${Utils.bytesToSize(f.file_size)}</div>
+          <div class="flex gap-8" style="margin-top:8px;justify-content:center;">
+            <button class="btn btn-secondary btn-sm" data-view="${f.id}">Open</button>
+            ${(f.owner_id === me.id || me.is_admin) ? `<button class="btn btn-danger btn-sm" data-del="${f.id}">Delete</button>` : ""}
+          </div>
+        </div>`).join("");
+
+      Utils.qsa("[data-view]", grid).forEach(btn => btn.addEventListener("click", async () => {
+        const card = btn.closest(".vault-file-card");
+        const url = await Data.signedUrl(window.TRIOVERSE_CONFIG.BUCKETS.vault, card.dataset.path).catch(() => null);
+        if (!url) { Utils.toast("Could not open file.", "error"); return; }
+        window.open(url, "_blank", "noopener");
+      }));
+      Utils.qsa("[data-del]", grid).forEach(btn => btn.addEventListener("click", async () => {
+        const ok = await Utils.confirmDialog("This file will be permanently deleted from the vault.", { title: "Delete file?" });
+        if (!ok) return;
+        await Data.deleteVaultFile(btn.dataset.del);
+        Utils.toast("File deleted.", "success");
+        load();
+      }));
+    }
+
+    Utils.qsa("#folderTabs .chip").forEach(chip => chip.addEventListener("click", () => {
+      Utils.qsa("#folderTabs .chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      folder = chip.dataset.folder;
+      load();
+    }));
+
+    document.getElementById("uploadBtn").addEventListener("click", () => {
+      const root = document.getElementById("modalRoot");
+      root.innerHTML = `
+        <div class="modal-overlay" id="ov">
+          <div class="modal glass-card" style="text-align:left;">
+            <h3>Upload to Vault</h3>
+            <form id="vaultForm">
+              <div class="form-group"><label>Folder</label>
+                <select id="vFolder">
+                  <option>Private Photos</option><option>Private Videos</option><option>Screenshots</option>
+                  <option>Documents</option><option>Personal Notes</option>
+                </select>
+              </div>
+              <div class="form-group"><label>File (max ${window.TRIOVERSE_CONFIG.MAX_UPLOAD_MB}MB)</label><input type="file" id="vFile" /></div>
+              <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Upload</button>
+              </div>
+            </form>
+          </div>
+        </div>`;
+      document.getElementById("cancel").addEventListener("click", () => root.innerHTML = "");
+      document.getElementById("ov").addEventListener("click", (e) => { if (e.target.id === "ov") root.innerHTML = ""; });
+      document.getElementById("vaultForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const file = document.getElementById("vFile").files[0];
+        if (!file) return;
+        const check = Utils.validateFile(file, { maxMB: window.TRIOVERSE_CONFIG.MAX_UPLOAD_MB, allowed: ["image", "video", "application", "audio", "text"] });
+        if (!check.ok) { Utils.toast(check.reason, "error"); return; }
+        try {
+          const path = Utils.mediaPath("vault", file);
+          await Data.uploadFile(window.TRIOVERSE_CONFIG.BUCKETS.vault, path, file);
+          await Data.addVaultFile({
+            owner_id: me.id, folder: document.getElementById("vFolder").value,
+            file_name: file.name, storage_path: path, file_type: file.type, file_size: file.size,
+          });
+          root.innerHTML = "";
+          Utils.toast("Uploaded to vault!", "success");
+          load();
+        } catch (err) {
+          Utils.toast(err.message || "Upload failed.", "error");
+        }
+      });
+    });
+
+    load();
+  })();
+  </script>
+</body>
+</html>

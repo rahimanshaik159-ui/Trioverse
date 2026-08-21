@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Login — TRIOVERSE</title>
+<meta name="description" content="Private access for the TRIOVERSE brotherhood." />
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card glass-card glow">
+      <div class="auth-logo">T³</div>
+      <h1 class="gradient-text">TRIOVERSE</h1>
+      <p class="sub">Three Souls. One Brotherhood.</p>
+
+      <form class="auth-form" id="loginForm">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" required autocomplete="email" placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="loginBtn">
+          <span id="loginBtnText">Enter TRIOVERSE</span>
+        </button>
+        <p class="auth-error" id="authError" role="alert"></p>
+      </form>
+
+      <p class="auth-note">Private access only — this universe belongs to three brothers.</p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    (async () => {
+      const session = await Auth.getSession();
+      if (session) window.location.href = "index.html";
+    })();
+
+    const form = document.getElementById("loginForm");
+    const errorEl = document.getElementById("authError");
+    const btn = document.getElementById("loginBtn");
+    const btnText = document.getElementById("loginBtnText");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorEl.textContent = "";
+      btn.disabled = true;
+      btnText.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px;"></span>';
+      try {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        await Auth.login(email, password);
+        const profile = await Auth.currentProfile();
+        if (!profile) {
+          errorEl.textContent = "This account is not authorized for TRIOVERSE.";
+          await sb.auth.signOut();
+          return;
+        }
+        window.location.href = "index.html";
+      } catch (err) {
+        errorEl.textContent = err.message?.includes("Invalid")
+          ? "Incorrect email or password."
+          : "Login failed. Please try again.";
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = "Enter TRIOVERSE";
+      }
+    });
+  </script>
+</body>
+</html>

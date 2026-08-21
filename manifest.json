@@ -1,0 +1,14 @@
+{
+  "name": "TRIOVERSE",
+  "short_name": "TRIO",
+  "description": "Three Souls. One Brotherhood. A private digital universe for three friends.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070B18",
+  "theme_color": "#070B18",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "assets/icons/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

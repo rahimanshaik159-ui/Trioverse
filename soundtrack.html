@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Soundtrack — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+  <main class="container">
+    <section class="section">
+      <div class="section-title">
+        <h2 class="gradient-text">Friendship Soundtrack</h2>
+        <button class="btn btn-primary btn-sm" id="addSongBtn">+ Add Song</button>
+      </div>
+      <div id="songsList" class="grid grid-2"></div>
+    </section>
+  </main>
+  <div id="modalRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+  (async () => {
+    const me = await Auth.requireAuth();
+    if (!me) return;
+    Presence.goOnline(me.id);
+    const list = document.getElementById("songsList");
+
+    async function load() {
+      list.innerHTML = Array(3).fill('<div class="glass-card skeleton" style="height:100px;"></div>').join("");
+      const songs = await Data.listSongs();
+      list.innerHTML = songs.length ? songs.map(s => `
+        <div class="glass-card card">
+          <h3 class="mb-0">🎵 ${Utils.escapeHtml(s.song_name)}</h3>
+          <p class="meta">${Utils.escapeHtml(s.artist || "")} ${s.year ? "• " + s.year : ""}</p>
+          <p class="mb-0">${Utils.escapeHtml(s.reason || "")}</p>
+          <div class="flex gap-8" style="margin-top:8px;">
+            ${s.link ? `<a href="${s.link}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Listen</a>` : ""}
+            ${(s.added_by === me.id || me.is_admin) ? `<button class="btn btn-danger btn-sm" data-id="${s.id}">Delete</button>` : ""}
+          </div>
+        </div>`).join("")
+        : `<div class="empty-state" style="grid-column:1/-1;"><div class="icon">🎵</div>No songs yet. Add the first track of your brotherhood.</div>`;
+      Utils.qsa("[data-id]", list).forEach(btn => btn.addEventListener("click", async () => {
+        const ok = await Utils.confirmDialog("This song will be removed.", { title: "Delete song?" });
+        if (!ok) return;
+        await Data.deleteSong(btn.dataset.id);
+        load();
+      }));
+    }
+
+    document.getElementById("addSongBtn").addEventListener("click", () => {
+      const root = document.getElementById("modalRoot");
+      root.innerHTML = `
+        <div class="modal-overlay" id="ov">
+          <div class="modal glass-card" style="text-align:left;">
+            <h3>Add Song</h3>
+            <form id="songForm">
+              <div class="form-group"><label>Song Name</label><input required id="sName" /></div>
+              <div class="form-row">
+                <div class="form-group"><label>Artist</label><input id="sArtist" /></div>
+                <div class="form-group"><label>Year</label><input type="number" id="sYear" /></div>
+              </div>
+              <div class="form-group"><label>Memory / Reason</label><textarea id="sReason"></textarea></div>
+              <div class="form-group"><label>Link</label><input type="url" id="sLink" placeholder="https://..." /></div>
+              <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>`;
+      document.getElementById("cancel").addEventListener("click", () => root.innerHTML = "");
+      document.getElementById("ov").addEventListener("click", (e) => { if (e.target.id === "ov") root.innerHTML = ""; });
+      document.getElementById("songForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await Data.createSong({
+          song_name: document.getElementById("sName").value.trim(),
+          artist: document.getElementById("sArtist").value.trim(),
+          year: +document.getElementById("sYear").value || null,
+          reason: document.getElementById("sReason").value.trim(),
+          link: document.getElementById("sLink").value.trim() || null,
+          added_by: me.id,
+        });
+        root.innerHTML = "";
+        Utils.toast("Song added!", "success");
+        load();
+      });
+    });
+
+    load();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+/* =====================================================================
+   TRIOVERSE — AUTH PAGE
+   ===================================================================== */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.auth-card {
+  width: 100%; max-width: 400px; padding: 36px 30px; text-align: center;
+}
+.auth-logo { width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 16px;
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-family: var(--font-heading);
+  background: linear-gradient(135deg, var(--blue), var(--purple), var(--cyan)); color: var(--bg-deep); font-size: 1.4rem;
+}
+.auth-card h1 { font-size: 1.5rem; margin-bottom: 4px; }
+.auth-card .sub { color: var(--gray); font-size: .9rem; margin-bottom: 24px; }
+.auth-form { text-align: left; }
+.auth-error { color: #FCA5A5; font-size: .85rem; margin-top: 10px; min-height: 18px; }
+.auth-note { margin-top: 20px; font-size: .78rem; color: var(--gray); }

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Trio — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+
+  <main class="container">
+    <section class="section">
+      <div class="section-title"><h2 class="gradient-text">The Trio</h2></div>
+      <p style="max-width:640px;">We met during our college days and gradually became close through classes, conversations, shared experiences, and countless moments together. What started as a simple friendship slowly turned into a bond like three brothers.</p>
+    </section>
+
+    <section class="section">
+      <div class="grid grid-3" id="profilesGrid">
+        <div class="glass-card skeleton skeleton-card"></div>
+        <div class="glass-card skeleton skeleton-card"></div>
+        <div class="glass-card skeleton skeleton-card"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="glass-card card">
+        <h3>How the Trio Was Formed</h3>
+        <p>We met in college and started as friends through regular conversations, classes, and spending time together. As we got to know each other, our friendship became stronger, and eventually the three of us became like brothers.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="profileModalRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+    (async () => {
+      const profile = await Auth.requireAuth();
+      if (!profile) return;
+      Presence.goOnline(profile.id);
+
+      const profiles = await Data.getProfiles();
+      document.getElementById("profilesGrid").innerHTML = profiles.map(p => `
+        <div class="glass-card profile-card" data-id="${p.id}">
+          <img src="${p.photo_url}" alt="${p.display_name}" class="profile-photo" />
+          <div class="profile-role">${p.role_title || ""}</div>
+          <h3>${p.nickname}</h3>
+          <p class="meta mb-0">${p.known_for || ""}</p>
+        </div>`).join("");
+
+      Utils.qsa(".profile-card").forEach(card => {
+        card.addEventListener("click", () => openProfile(profiles.find(p => p.id === card.dataset.id)));
+      });
+
+      function openProfile(p) {
+        const root = document.getElementById("profileModalRoot");
+        root.innerHTML = `
+          <div class="modal-overlay" id="profOverlay">
+            <div class="modal glass-card" style="max-width:520px;text-align:left;">
+              <div class="flex items-center gap-12" style="margin-bottom:14px;">
+                <img src="${p.photo_url}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;" />
+                <div>
+                  <h3 class="mb-0">${p.full_name}</h3>
+                  <p class="mb-0 meta">${p.role_title || ""}</p>
+                </div>
+              </div>
+              <p>${p.bio || ""}</p>
+              <div class="grid grid-2" style="gap:10px;">
+                ${p.favorite_movie ? `<div><label>Favorite Movie</label>${Utils.escapeHtml(p.favorite_movie)}</div>` : ""}
+                ${p.favorite_song ? `<div><label>Favorite Song</label>${Utils.escapeHtml(p.favorite_song)}</div>` : ""}
+                ${p.favorite_food ? `<div><label>Favorite Food</label>${Utils.escapeHtml(p.favorite_food)}</div>` : ""}
+                ${p.favorite_color ? `<div><label>Favorite Color</label>${Utils.escapeHtml(p.favorite_color)}</div>` : ""}
+                ${p.hobbies ? `<div><label>Hobbies</label>${Utils.escapeHtml(p.hobbies)}</div>` : ""}
+                ${p.interests ? `<div><label>Interests</label>${Utils.escapeHtml(p.interests)}</div>` : ""}
+              </div>
+              ${p.favorite_quote ? `<p style="font-style:italic;margin-top:14px;">"${Utils.escapeHtml(p.favorite_quote)}"</p>` : ""}
+              ${p.funny_fact ? `<p class="meta">Funny fact: ${Utils.escapeHtml(p.funny_fact)}</p>` : ""}
+              <div class="modal-actions"><button class="btn btn-ghost" id="closeProf">Close</button></div>
+            </div>
+          </div>`;
+        const overlay = document.getElementById("profOverlay");
+        overlay.addEventListener("click", (e) => {
+          if (e.target === overlay || e.target.id === "closeProf") root.innerHTML = "";
+        });
+      }
+
+      if (location.hash) {
+        const target = profiles.find(p => p.id === location.hash.slice(1));
+        if (target) openProfile(target);
+      }
+    })();
+  </script>
+</body>
+</html>

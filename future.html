@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Future — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+  <main class="container">
+    <section class="section">
+      <div class="section-title">
+        <h2 class="gradient-text">Future / Bucket List</h2>
+        <button class="btn btn-primary btn-sm" id="addPlanBtn">+ Add Plan</button>
+      </div>
+      <div class="chip-row" id="statusFilter" style="margin-bottom:18px;">
+        <button class="chip active" data-status="">All</button>
+        <button class="chip" data-status="Pending">Pending</button>
+        <button class="chip" data-status="In Progress">In Progress</button>
+        <button class="chip" data-status="Completed">Completed</button>
+      </div>
+      <div id="plansList" class="grid" style="gap:12px;"></div>
+    </section>
+  </main>
+  <div id="modalRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+  (async () => {
+    const me = await Auth.requireAuth();
+    if (!me) return;
+    Presence.goOnline(me.id);
+    const list = document.getElementById("plansList");
+    let statusFilter = "";
+    let allPlans = [];
+
+    async function load() {
+      list.innerHTML = Array(3).fill('<div class="glass-card skeleton" style="height:70px;"></div>').join("");
+      allPlans = await Data.listFuturePlans();
+      render();
+    }
+
+    function render() {
+      const plans = statusFilter ? allPlans.filter(p => p.status === statusFilter) : allPlans;
+      list.innerHTML = plans.length ? plans.map(p => `
+        <div class="glass-card plan-card">
+          <div>
+            <span class="status-badge" data-status="${p.status}">${p.status}</span>
+            ${p.category ? `<span class="pill" style="margin-left:6px;">${p.category}</span>` : ""}
+            <h3 style="margin:6px 0 2px;">${Utils.escapeHtml(p.title)}</h3>
+            <p class="meta mb-0">${p.description ? Utils.escapeHtml(p.description) + " · " : ""}${p.target_date ? Utils.formatDate(p.target_date) : "No target date"} · Added by ${p.profiles?.nickname || "?"}</p>
+          </div>
+          <div class="flex gap-8">
+            <select data-id="${p.id}" class="statusSelect" style="width:auto;">
+              <option ${p.status === "Pending" ? "selected" : ""}>Pending</option>
+              <option ${p.status === "In Progress" ? "selected" : ""}>In Progress</option>
+              <option ${p.status === "Completed" ? "selected" : ""}>Completed</option>
+            </select>
+            <button class="btn btn-danger btn-sm" data-del="${p.id}">Delete</button>
+          </div>
+        </div>`).join("")
+        : `<div class="empty-state"><div class="icon">🚀</div>No future plans yet. Add something you want the three of you to do together.</div>`;
+
+      Utils.qsa(".statusSelect", list).forEach(sel => sel.addEventListener("change", async () => {
+        await Data.updatePlanStatus(sel.dataset.id, sel.value);
+        Utils.toast("Status updated.", "success");
+        load();
+      }));
+      Utils.qsa("[data-del]", list).forEach(btn => btn.addEventListener("click", async () => {
+        const ok = await Utils.confirmDialog("This plan will be removed.", { title: "Delete plan?" });
+        if (!ok) return;
+        await Data.deletePlan(btn.dataset.del);
+        load();
+      }));
+    }
+
+    Utils.qsa("#statusFilter .chip").forEach(chip => chip.addEventListener("click", () => {
+      Utils.qsa("#statusFilter .chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      statusFilter = chip.dataset.status;
+      render();
+    }));
+
+    document.getElementById("addPlanBtn").addEventListener("click", () => {
+      const root = document.getElementById("modalRoot");
+      root.innerHTML = `
+        <div class="modal-overlay" id="ov">
+          <div class="modal glass-card" style="text-align:left;">
+            <h3>Add Plan</h3>
+            <form id="planForm">
+              <div class="form-group"><label>Title</label><input required id="plTitle" /></div>
+              <div class="form-group"><label>Description</label><textarea id="plDesc"></textarea></div>
+              <div class="form-row">
+                <div class="form-group"><label>Target Date</label><input type="date" id="plDate" /></div>
+                <div class="form-group"><label>Category</label>
+                  <select id="plCategory">
+                    <option>Places to visit</option><option>Things to do</option><option>Movies to watch</option>
+                    <option>Projects to build</option><option>Challenges</option><option>Life goals</option><option>Reunion plans</option>
+                  </select>
+                </div>
+              </div>
+              <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>`;
+      document.getElementById("cancel").addEventListener("click", () => root.innerHTML = "");
+      document.getElementById("ov").addEventListener("click", (e) => { if (e.target.id === "ov") root.innerHTML = ""; });
+      document.getElementById("planForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await Data.createPlan({
+          title: document.getElementById("plTitle").value.trim(),
+          description: document.getElementById("plDesc").value.trim(),
+          target_date: document.getElementById("plDate").value || null,
+          category: document.getElementById("plCategory").value,
+          added_by: me.id,
+          status: "Pending",
+        });
+        root.innerHTML = "";
+        Utils.toast("Plan added!", "success");
+        load();
+      });
+    });
+
+    load();
+  })();
+  </script>
+</body>
+</html>

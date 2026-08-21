@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Memories — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+
+  <main class="container">
+    <section class="section">
+      <div class="section-title">
+        <h2 class="gradient-text">Memories</h2>
+        <button class="btn btn-primary btn-sm" id="addMemoryBtn">+ Add Memory</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="search" id="searchInput" placeholder="Search memories..." />
+        <select id="categoryFilter">
+          <option value="">All Categories</option>
+          <option>College</option><option>Trip</option><option>Birthday</option><option>Movie</option>
+          <option>Celebration</option><option>Food</option><option>Project</option><option>Random</option><option>Other</option>
+        </select>
+        <select id="friendFilter"><option value="">All Friends</option></select>
+        <select id="yearFilter"><option value="">All Years</option></select>
+        <button class="chip" id="favToggle">⭐ Favorites</button>
+      </div>
+
+      <div id="memoriesGrid" class="grid grid-3"></div>
+      <div class="flex justify-between items-center" style="margin-top:24px;">
+        <button class="btn btn-ghost btn-sm" id="prevPage">← Previous</button>
+        <span class="meta" id="pageInfo"></span>
+        <button class="btn btn-ghost btn-sm" id="nextPage">Next →</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="memoryModalRoot"></div>
+  <div id="viewerRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/pages/memories.js"></script>
+</body>
+</html>

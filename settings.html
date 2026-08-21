@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Settings — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+  <main class="container">
+    <section class="section" style="max-width:560px;">
+      <h2 class="gradient-text">Settings</h2>
+
+      <div class="glass-card card" style="margin-bottom:20px;">
+        <h3>My Profile</h3>
+        <form id="profileForm">
+          <div class="form-group"><label>Nickname</label><input id="sNickname" /></div>
+          <div class="form-group"><label>Bio</label><textarea id="sBio"></textarea></div>
+          <div class="form-row">
+            <div class="form-group"><label>Favorite Movie</label><input id="sMovie" /></div>
+            <div class="form-group"><label>Favorite Song</label><input id="sSong" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Favorite Food</label><input id="sFood" /></div>
+            <div class="form-group"><label>Favorite Color</label><input id="sColor" /></div>
+          </div>
+          <div class="form-group"><label>Favorite Quote</label><input id="sQuote" /></div>
+          <div class="form-group"><label>Funny Fact</label><input id="sFunny" /></div>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </form>
+      </div>
+
+      <div class="glass-card card" id="adminLinkCard" hidden>
+        <h3>Admin Dashboard</h3>
+        <p>You have admin access to manage TRIOVERSE content.</p>
+        <a href="admin/index.html" class="btn btn-secondary">Open Admin Dashboard</a>
+      </div>
+
+      <div class="glass-card card">
+        <h3>Account</h3>
+        <button class="btn btn-danger" id="logoutBtn">Logout</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+  (async () => {
+    const me = await Auth.requireAuth();
+    if (!me) return;
+    Presence.goOnline(me.id);
+
+    document.getElementById("sNickname").value = me.nickname || "";
+    document.getElementById("sBio").value = me.bio || "";
+    document.getElementById("sMovie").value = me.favorite_movie || "";
+    document.getElementById("sSong").value = me.favorite_song || "";
+    document.getElementById("sFood").value = me.favorite_food || "";
+    document.getElementById("sColor").value = me.favorite_color || "";
+    document.getElementById("sQuote").value = me.favorite_quote || "";
+    document.getElementById("sFunny").value = me.funny_fact || "";
+
+    if (me.is_admin) document.getElementById("adminLinkCard").hidden = false;
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await sb.from("profiles").update({
+        nickname: document.getElementById("sNickname").value.trim(),
+        bio: document.getElementById("sBio").value.trim(),
+        favorite_movie: document.getElementById("sMovie").value.trim(),
+        favorite_song: document.getElementById("sSong").value.trim(),
+        favorite_food: document.getElementById("sFood").value.trim(),
+        favorite_color: document.getElementById("sColor").value.trim(),
+        favorite_quote: document.getElementById("sQuote").value.trim(),
+        funny_fact: document.getElementById("sFunny").value.trim(),
+      }).eq("id", me.id);
+      if (error) Utils.toast("Could not save changes.", "error");
+      else Utils.toast("Profile updated!", "success");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => Auth.logout());
+  })();
+  </script>
+</body>
+</html>

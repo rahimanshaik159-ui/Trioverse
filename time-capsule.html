@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Time Capsule — TRIOVERSE</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+  <main class="container">
+    <section class="section">
+      <div class="section-title">
+        <h2 class="gradient-text">Time Capsules</h2>
+        <button class="btn btn-primary btn-sm" id="addCapsuleBtn">+ Create Capsule</button>
+      </div>
+      <p>Messages locked away until their unlock date. Locked content can't be read by anyone — not even from the database — until that date arrives.</p>
+      <div id="capsulesGrid" class="grid grid-3"></div>
+    </section>
+  </main>
+  <div id="modalRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+  (async () => {
+    const me = await Auth.requireAuth();
+    if (!me) return;
+    Presence.goOnline(me.id);
+    const grid = document.getElementById("capsulesGrid");
+
+    async function load() {
+      grid.innerHTML = Array(3).fill('<div class="glass-card skeleton skeleton-card"></div>').join("");
+      const capsules = await Data.listCapsules();
+      if (!capsules.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="icon">⏳</div>No time capsules yet.</div>`;
+        return;
+      }
+      grid.innerHTML = capsules.map(c => {
+        const unlocked = new Date(c.unlock_date) <= new Date();
+        return `
+        <div class="glass-card capsule-card ${unlocked ? "" : "locked"}" data-id="${c.id}" data-unlocked="${unlocked}">
+          <div class="capsule-lock-badge">${unlocked ? "🔓 Unlocked" : "🔒 Locked"}</div>
+          <h3>From ${c.profiles?.nickname || "?"}</h3>
+          <p class="meta mb-0">Unlocks ${Utils.formatDate(c.unlock_date)}</p>
+          ${(c.author_id === me.id || me.is_admin) ? `<button class="btn btn-danger btn-sm" style="margin-top:10px;" data-del="${c.id}">Delete</button>` : ""}
+        </div>`;
+      }).join("");
+
+      Utils.qsa(".capsule-card", grid).forEach(card => card.addEventListener("click", (e) => {
+        if (e.target.dataset.del) return;
+        openCapsule(card.dataset.id, card.dataset.unlocked === "true");
+      }));
+      Utils.qsa("[data-del]", grid).forEach(btn => btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const ok = await Utils.confirmDialog("This capsule will be permanently deleted.", { title: "Delete capsule?" });
+        if (!ok) return;
+        await Data.deleteCapsule(btn.dataset.del);
+        load();
+      }));
+    }
+
+    async function openCapsule(id, unlocked) {
+      const root = document.getElementById("modalRoot");
+      if (!unlocked) {
+        root.innerHTML = `
+          <div class="modal-overlay" id="ov">
+            <div class="modal glass-card text-center">
+              <div style="font-size:2.4rem;">🔒</div>
+              <h3>Still Locked</h3>
+              <p>This capsule can't be opened yet — its content is inaccessible at the database level until the unlock date.</p>
+              <button class="btn btn-ghost" id="close">Close</button>
+            </div>
+          </div>`;
+        document.getElementById("close").addEventListener("click", () => root.innerHTML = "");
+        document.getElementById("ov").addEventListener("click", (e) => { if (e.target.id === "ov") root.innerHTML = ""; });
+        return;
+      }
+      // RLS itself gates this — content will only return if unlocked.
+      const content = await Data.getCapsuleContent(id);
+      root.innerHTML = `
+        <div class="modal-overlay" id="ov">
+          <div class="modal glass-card" style="text-align:left;">
+            <h3>🔓 Time Capsule</h3>
+            <p>${content ? Utils.escapeHtml(content.message || "") : "No message content."}</p>
+            <div class="modal-actions"><button class="btn btn-ghost" id="close">Close</button></div>
+          </div>
+        </div>`;
+      document.getElementById("close").addEventListener("click", () => root.innerHTML = "");
+      document.getElementById("ov").addEventListener("click", (e) => { if (e.target.id === "ov") root.innerHTML = ""; });
+    }
+
+    document.getElementById("addCapsuleBtn").addEventListener("click", () => {
+      const root = document.getElementById("modalRoot");
+      root.innerHTML = `
+        <div class="modal-overlay" id="ov">
+          <div class="modal glass-card" style="text-align:left;">
+            <h3>Create Time Capsule</h3>
+            <form id="capsuleForm">
+              <div class="form-group"><label>Unlock Date</label><input required type="date" id="cDate" /></div>
+              <div class="form-group"><label>Message</label><textarea required id="cMessage" placeholder="A message for future us..."></textarea></div>
+              <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Seal Capsule</button>
+              </div>
+            </form>
+          </div>
+        </div>`;
+      document.getElementById("cancel").addEventListener("click", () => root.innerHTML = "");
+      document.getElementById("ov").addEventListener("click", (e) => { if (e.target.id === "ov") root.innerHTML = ""; });
+      document.getElementById("capsuleForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const date = document.getElementById("cDate").value;
+        if (new Date(date) <= new Date()) { Utils.toast("Unlock date must be in the future.", "error"); return; }
+        await Data.createCapsule(me.id, date, document.getElementById("cMessage").value.trim(), null);
+        root.innerHTML = "";
+        Utils.toast("Time capsule sealed!", "success");
+        load();
+      });
+    });
+
+    load();
+  })();
+  </script>
+</body>
+</html>

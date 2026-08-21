@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TRIOVERSE — Three Souls. One Brotherhood.</title>
+<meta name="description" content="A private digital universe for three friends, built around memories, brotherhood, fun, conversations, and the moments that matter." />
+<meta property="og:title" content="TRIOVERSE" />
+<meta property="og:description" content="Three Souls. One Brotherhood." />
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/global.css" />
+<link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="tv-nav"></div>
+
+  <main class="container">
+    <section class="hero">
+      <h1 class="gradient-text">TRIOVERSE</h1>
+      <p class="tagline">Three Souls. One Brotherhood.</p>
+      <div class="hero-actions">
+        <a href="chat.html" class="btn btn-primary">Enter TRIOVERSE</a>
+        <a href="trio.html" class="btn btn-secondary">Meet The Brothers</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="glass-card card text-center" style="max-width:640px;margin:0 auto;">
+        <p style="font-style:italic;color:var(--white);font-size:1.05rem;">
+          "Three different lives, one unforgettable journey, and a brotherhood that only gets stronger."
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title"><h2>The Brotherhood</h2></div>
+      <div class="grid grid-3" id="triosPreview">
+        <div class="glass-card skeleton skeleton-card"></div>
+        <div class="glass-card skeleton skeleton-card"></div>
+        <div class="glass-card skeleton skeleton-card"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title"><h2>Our Universe, By The Numbers</h2></div>
+      <div class="stats-row" id="statsRow">
+        <div class="glass-card stat-pill skeleton" style="height:70px;"></div>
+        <div class="glass-card stat-pill skeleton" style="height:70px;"></div>
+        <div class="glass-card stat-pill skeleton" style="height:70px;"></div>
+        <div class="glass-card stat-pill skeleton" style="height:70px;"></div>
+      </div>
+    </section>
+
+    <section class="section" id="featuredMemorySection" hidden>
+      <div class="section-title"><h2>Featured Memory</h2><a href="memories.html">View all →</a></div>
+      <div id="featuredMemory"></div>
+    </section>
+
+    <section class="section" id="birthdaySection" hidden>
+      <div class="section-title"><h2>Upcoming Birthday</h2></div>
+      <div class="glass-card card" id="birthdayCard"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-title"><h2>Future Plans</h2><a href="future.html">See all →</a></div>
+      <div id="futurePreview" class="grid grid-2"></div>
+    </section>
+
+    <section class="section">
+      <div class="grid grid-2">
+        <a href="chat.html" class="glass-card card" style="text-decoration:none;">
+          <h3>💬 Jump into Chat</h3>
+          <p class="mb-0">Group chat and private conversations, always in real time.</p>
+        </a>
+        <a href="memories.html" class="glass-card card" style="text-decoration:none;">
+          <h3>📸 Browse Memories</h3>
+          <p class="mb-0">Every trip, every laugh, every unforgettable moment — archived.</p>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Three Souls. One Brotherhood. Built to preserve the moments that matter.<br>
+    © 2026 TRIOVERSE — RAHIMAN
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script>
+    (async () => {
+      const profile = await Auth.requireAuth();
+      if (!profile) return;
+      Presence.goOnline(profile.id);
+
+      // ---- Brothers preview ----
+      try {
+        const profiles = await Data.getProfiles();
+        document.getElementById("triosPreview").innerHTML = profiles.map(p => `
+          <a href="trio.html#${p.id}" class="glass-card profile-card" style="text-decoration:none;color:inherit;">
+            <img src="${p.photo_url}" alt="${p.display_name}" class="profile-photo" />
+            <div class="profile-role">${p.role_title || ""}</div>
+            <h3>${p.nickname}</h3>
+          </a>`).join("");
+      } catch (e) { console.error(e); }
+
+      // ---- Stats ----
+      try {
+        const stats = await Data.getStats();
+        const duration = Utils.friendshipDuration(window.TRIOVERSE_CONFIG.FRIENDSHIP_START_DATE);
+        document.getElementById("statsRow").innerHTML = `
+          <div class="glass-card stat-pill"><div class="num">${duration.years}y ${duration.months}m</div><div class="label">Together</div></div>
+          <div class="glass-card stat-pill"><div class="num">${stats.memories}</div><div class="label">Memories</div></div>
+          <div class="glass-card stat-pill"><div class="num">${stats.photos + stats.videos}</div><div class="label">Photos & Videos</div></div>
+          <div class="glass-card stat-pill"><div class="num">${stats.awards}</div><div class="label">Awards</div></div>
+          <div class="glass-card stat-pill"><div class="num">${stats.places}</div><div class="label">Places</div></div>
+          <div class="glass-card stat-pill"><div class="num">${stats.plansDone}/${stats.plans}</div><div class="label">Plans Done</div></div>
+        `;
+      } catch (e) { console.error(e); }
+
+      // ---- Featured memory (latest favorite, or most recent) ----
+      try {
+        const { rows } = await Data.listMemories({ pageSize: 1, favoriteOnly: true });
+        let memory = rows[0];
+        if (!memory) {
+          const fallback = await Data.listMemories({ pageSize: 1 });
+          memory = fallback.rows[0];
+        }
+        if (memory) {
+          const photo = memory.memory_media?.find(m => m.media_type === "photo");
+          let imgUrl = null;
+          if (photo) imgUrl = await Data.signedUrl(window.TRIOVERSE_CONFIG.BUCKETS.media, photo.storage_path).catch(() => null);
+          document.getElementById("featuredMemorySection").hidden = false;
+          document.getElementById("featuredMemory").innerHTML = `
+            <a href="memories.html?open=${memory.id}" class="glass-card memory-card" style="text-decoration:none;color:inherit;display:block;max-width:480px;">
+              ${imgUrl ? `<img src="${imgUrl}" alt="${Utils.escapeHtml(memory.title)}" />` : `<div class="memory-thumb"></div>`}
+              <div class="memory-card-body">
+                <span class="memory-badge">${memory.category}</span>
+                <h3>${Utils.escapeHtml(memory.title)}</h3>
+                <p class="meta mb-0">${Utils.formatDate(memory.memory_date)} ${memory.location ? "• " + Utils.escapeHtml(memory.location) : ""}</p>
+              </div>
+            </a>`;
+        }
+      } catch (e) { console.error(e); }
+
+      // ---- Upcoming birthday ----
+      try {
+        const profiles = await Data.getProfiles();
+        const next = profiles.map(p => ({ p, days: Utils.daysUntilNextBirthday(p.birthday) }))
+          .sort((a, b) => a.days - b.days)[0];
+        if (next) {
+          document.getElementById("birthdaySection").hidden = false;
+          document.getElementById("birthdayCard").innerHTML = `
+            <div class="flex items-center gap-12">
+              <img src="${next.p.photo_url}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;" />
+              <div>
+                <h3 class="mb-0">${next.p.nickname}'s Birthday 🎂</h3>
+                <p class="mb-0">${next.days === 0 ? "Today!" : `In ${next.days} day${next.days === 1 ? "" : "s"}`} — ${Utils.formatDate(next.p.birthday, { year: undefined })}</p>
+              </div>
+              <a href="birthdays.html" class="btn btn-secondary btn-sm" style="margin-left:auto;">View</a>
+            </div>`;
+        }
+      } catch (e) { console.error(e); }
+
+      // ---- Future plans preview ----
+      try {
+        const plans = await Data.listFuturePlans();
+        const upcoming = plans.filter(p => p.status !== "Completed").slice(0, 4);
+        document.getElementById("futurePreview").innerHTML = upcoming.length
+          ? upcoming.map(p => `
+              <div class="glass-card card">
+                <span class="status-badge" data-status="${p.status}">${p.status}</span>
+                <h3>${Utils.escapeHtml(p.title)}</h3>
+                <p class="mb-0 meta">${p.target_date ? Utils.formatDate(p.target_date) : "No target date"}</p>
+              </div>`).join("")
+          : `<div class="empty-state"><div class="icon">🚀</div>No future plans yet. Add something you want the three of you to do together.</div>`;
+      } catch (e) { console.error(e); }
+    })();
+  </script>
+</body>
+</html>
