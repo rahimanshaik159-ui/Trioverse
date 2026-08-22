@@ -32,14 +32,54 @@
   await loadConversations();
   renderChatList();
 
-  ChatRealtime.subscribeToInbox(conversations.map(c => c.id), (msg) => {
+  ChatRealtime.subscribeToInbox(conversations.map(c => c.id), async (msg) => {
     const conv = conversations.find(c => c.id === msg.conversation_id);
     if (!conv) return;
+
+    // Update conversation preview
     conv.lastMessage = msg;
-    if (msg.conversation_id !== activeConversationId && msg.sender_id !== me.id) {
-      conv.unread = (conv.unread || 0) + 1;
-      Utils.toast(`New message from ${profilesById[msg.sender_id]?.nickname || "someone"}`, "info");
+
+    // If this conversation is currently open, load the message immediately
+    if (msg.conversation_id === activeConversationId) {
+
+      // Prevent duplicates
+      if (!messagesCache.some(m => m.id === msg.id)) {
+
+        const { data, error } = await sb
+          .from("messages")
+          .select("*, message_reactions(*), message_attachments(*)")
+          .eq("id", msg.id)
+          .single();
+
+        if (!error && data) {
+          messagesCache.push(data);
+          renderMessages(true);
+
+          const activeConv = conversations.find(
+            c => c.id === activeConversationId
+          );
+
+          if (activeConv) {
+            markVisibleAsRead(activeConv);
+          }
+        }
+      }
     }
+
+    // Unread count for messages from other people
+    if (
+      msg.conversation_id !== activeConversationId &&
+      msg.sender_id !== me.id
+    ) {
+      conv.unread = (conv.unread || 0) + 1;
+
+      Utils.toast(
+        `New message from ${profilesById[msg.sender_id]?.nickname || "someone"
+        }`,
+        "info"
+      );
+    }
+
     renderChatList();
   });
 
