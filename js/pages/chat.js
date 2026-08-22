@@ -99,8 +99,8 @@
       <div class="chat-list-item ${c.id === activeConversationId ? "active" : ""}" data-id="${c.id}">
         <div class="avatar-wrap">
           ${photo
-            ? `<img class="chat-avatar" src="${photo}" alt="" />`
-            : `<div class="chat-avatar" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--blue),var(--purple));font-weight:700;">👥</div>`}
+          ? `<img class="chat-avatar" src="${photo}" alt="" />`
+          : `<div class="chat-avatar" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--blue),var(--purple));font-weight:700;">👥</div>`}
           <span class="presence-dot ${online ? "online" : ""}"></span>
         </div>
         <div class="chat-list-info">
@@ -256,8 +256,8 @@
             ${!mine ? `<div style="font-size:.72rem;color:var(--cyan);margin-bottom:2px;">${sender?.nickname || ""}</div>` : ""}
             ${reply ? `<div class="msg-reply-preview">↩ ${Utils.escapeHtml((reply.content || "Attachment").slice(0, 60))}</div>` : ""}
             ${m.deleted_at
-              ? `<em style="color:var(--gray);">Message deleted</em>`
-              : `${m.content ? Utils.escapeHtml(m.content) : ""}${m.edited_at ? ` <span class="meta" style="font-size:.68rem;">(edited)</span>` : ""}`}
+        ? `<em style="color:var(--gray);">Message deleted</em>`
+        : `${m.content ? Utils.escapeHtml(m.content) : ""}${m.edited_at ? ` <span class="meta" style="font-size:.68rem;">(edited)</span>` : ""}`}
             ${attachments.map(a => renderAttachment(a)).join("")}
           </div>
           <div class="msg-meta-row ${mine ? "" : ""}">
@@ -380,10 +380,22 @@
   function subscribeConversation(conv) {
     unsubConv = ChatRealtime.subscribeToConversation(conv.id, {
       onInsert: async (row) => {
-        const { data } = await sb.from("messages").select("*, message_reactions(*), message_attachments(*)").eq("id", row.id).single();
-        messagesCache.push(data);
-        renderMessages(true);
-        markVisibleAsRead(conv);
+        // Prevent duplicate messages
+        if (messagesCache.some(m => m.id === row.id)) {
+          return;
+        }
+
+        const { data, error } = await sb
+          .from("messages")
+          .select("*, message_reactions(*), message_attachments(*)")
+          .eq("id", row.id)
+          .single();
+
+        if (!error && data) {
+          messagesCache.push(data);
+          renderMessages(true);
+          markVisibleAsRead(conv);
+        }
       },
       onUpdate: (row) => {
         const idx = messagesCache.findIndex(m => m.id === row.id);
@@ -438,6 +450,23 @@
           reply_to_id: replyTarget?.id || null,
         }).select().single();
         if (error) throw error;
+        // Show my message immediately without waiting for Supabase Realtime
+        if (!messagesCache.some(m => m.id === msg.id)) {
+          messagesCache.push({
+            ...msg,
+            message_reactions: [],
+            message_attachments: []
+          });
+
+          renderMessages(true);
+        }
+
+        // Update the conversation preview immediately
+        const currentConv = conversations.find(c => c.id === conv.id);
+        if (currentConv) {
+          currentConv.lastMessage = msg;
+          renderChatList();
+        }
 
         if (file) {
           const check = Utils.validateFile(file, { maxMB: window.TRIOVERSE_CONFIG.MAX_UPLOAD_MB });
