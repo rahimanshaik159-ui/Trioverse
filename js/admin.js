@@ -10,9 +10,11 @@
   if (!me) return;
 
   const content = document.getElementById("tabContent");
-  const tabs = { memories: renderMemories, awards: renderAwards, places: renderPlaces, songs: renderSongs,
+  const tabs = {
+    memories: renderMemories, awards: renderAwards, places: renderPlaces, songs: renderSongs,
     wall: renderWall, future: renderFuture, capsules: renderCapsules, profiles: renderProfiles,
-    chat: renderChatMod, settings: renderSettings };
+    chat: renderChatMod, settings: renderSettings
+  };
 
   Utils.qsa("#adminTabs .chip").forEach(chip => chip.addEventListener("click", () => {
     Utils.qsa("#adminTabs .chip").forEach(c => c.classList.remove("active"));
@@ -112,12 +114,116 @@
   }
 
   async function renderProfiles() {
-    content.innerHTML = `<div class="page-loader"><span class="spinner"></span></div>`;
+    content.innerHTML = `
+    <div class="page-loader">
+      <span class="spinner"></span>
+    </div>
+  `;
+
     const profiles = await Data.getProfiles();
-    content.innerHTML = `<table class="admin-table"><thead><tr><th>Nickname</th><th>Email</th><th>Birthday</th><th>Admin</th></tr></thead><tbody>
-      ${profiles.map(p => `<tr><td>${p.nickname}</td><td>${p.email}</td><td>${Utils.formatDate(p.birthday)}</td><td>${p.is_admin ? "✅" : ""}</td></tr>`).join("")}
-      </tbody></table>
-      <p class="meta" style="margin-top:14px;">Profile edits are made from each brother's own Settings page.</p>`;
+
+    content.innerHTML = `
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Nickname</th>
+          <th>Email</th>
+          <th>Birthday</th>
+          <th>Admin</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        ${profiles.map(p => `
+          <tr>
+            <td>${Utils.escapeHtml(p.nickname)}</td>
+            <td>${Utils.escapeHtml(p.email)}</td>
+            <td>${Utils.formatDate(p.birthday)}</td>
+            <td>${p.is_admin ? "✅" : ""}</td>
+            <td class="admin-actions">
+              <button
+                class="btn btn-primary btn-sm"
+                data-change-password="${p.id}"
+              >
+                Change Password
+              </button>
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+
+    Utils.qsa("[data-change-password]", content).forEach(button => {
+      button.addEventListener("click", async () => {
+        const userId = button.dataset.changePassword;
+
+        const newPassword = prompt(
+          "Enter the new password (minimum 6 characters):"
+        );
+
+        if (!newPassword) return;
+
+        if (newPassword.length < 6) {
+          Utils.toast(
+            "Password must contain at least 6 characters.",
+            "error"
+          );
+          return;
+        }
+
+        try {
+          button.disabled = true;
+          button.textContent = "Changing...";
+
+          const { data: sessionData } = await sb.auth.getSession();
+          const accessToken = sessionData.session?.access_token;
+
+          if (!accessToken) {
+            throw new Error("You are not logged in.");
+          }
+
+          const { data, error } = await sb.functions.invoke(
+            "admin-change-password",
+            {
+              body: {
+                userId: userId,
+                newPassword: newPassword
+              },
+              headers: {
+                Authorization: `Bearer ${accessToken}`
+              }
+            }
+          );
+
+          if (error) throw error;
+
+          if (!data?.success) {
+            throw new Error(
+              data?.error || "Password could not be changed."
+            );
+          }
+
+          Utils.toast(
+            "Password changed successfully.",
+            "success"
+          );
+
+        } catch (error) {
+          console.error("Password change error:", error);
+
+          Utils.toast(
+            error.message || "Failed to change password.",
+            "error"
+          );
+
+        } finally {
+          button.disabled = false;
+          button.textContent = "Change Password";
+        }
+      });
+    });
   }
 
   async function renderChatMod() {
