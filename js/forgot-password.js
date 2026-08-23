@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const { error } = await sb.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}${window.location.pathname.replace("forgot-password.html", "reset-password.html")}`
+      redirectTo: "https://rahimanshaik159-ui.github.io/Trioverse/reset-password.html"
     });
 
     if (error) {
